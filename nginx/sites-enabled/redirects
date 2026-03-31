@@ -1,0 +1,17 @@
+server {
+    listen 80;
+    listen [::]:80;
+    server_name 87.251.87.45 roma32rik.ru roma32rik.online roman32.ru roman32.online roman3.ru roman3.online www.roma32rik.ru www.roma32rik.online www.roman32.ru www.roman32.online www.roman3.ru www.roman3.online;
+
+    location /prox {
+        return 302 http://$host:8006;
+    }
+
+    location /graf {
+        return 302 http://$host:3000;
+    }
+
+    location / {
+        return 301 https://www.roma32rik.ru;
+    }
+}

@@ -1,0 +1,26 @@
+# HTTP → HTTPS
+server {
+    listen 80;
+    listen [::]:80;
+    server_name graf.roma32rik.ru;
+
+     #   graf.roma32rik.ru graf.roma32rik.online
+     #   graf.roman32.ru   graf.roman32.online
+     #   graf.roman3.ru    graf.roman3.online;
+    return 301 https://$host$request_uri;
+}
+
+# HTTPS → прокси на 3000 (upstream HTTP)
+server {
+    listen 443 ssl http2;
+    listen [::]:443 ssl http2;
+    server_name  graf.roma32rik.ru; 
+			#graf.roma32rik.online
+      #  graf.roman32.ru   graf.roman32.online
+      #  graf.roman3.ru    graf.roman3.online;
+
+    ssl_certificate     /etc/letsencrypt/live/graf.roma32rik.ru/fullchain.pem;
+    ssl_certificate_key /etc/letsencrypt/live/graf.roma32rik.ru/privkey.pem;
+
+    include /etc/nginx/roma.d/root-graf-3000.http.conf;
+}

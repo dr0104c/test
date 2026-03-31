@@ -1,0 +1,45 @@
+# ===============================
+#  Keycloak proxy: auth.roma32rik.ru
+# ===============================
+
+# --- HTTP → HTTPS ---
+server {
+    listen 80;
+    listen [::]:80;
+    server_name auth.roma32rik.ru;
+    return 301 https://$host$request_uri;
+}
+
+# --- HTTPS → Keycloak (локальный туннель на VPS: 127.0.0.1:18080, HTTP) ---
+server {
+    listen 443 ssl http2;
+    listen [::]:443 ssl http2;
+    server_name auth.roma32rik.ru;
+
+    # Сертификат домена
+    ssl_certificate     /etc/letsencrypt/live/auth.roma32rik.ru/fullchain.pem;
+    ssl_certificate_key /etc/letsencrypt/live/auth.roma32rik.ru/privkey.pem;
+
+    location / {
+        # Бэкенд — HTTP (не HTTPS!), локальный порт туннеля
+        proxy_pass http://127.0.0.1:18080/;
+        proxy_http_version 1.1;
+
+        # Сообщаем KC внешний хост и схему
+        proxy_set_header Host               auth.roma32rik.ru;
+        proxy_set_header X-Forwarded-Host   auth.roma32rik.ru;
+        proxy_set_header X-Forwarded-Proto  https;
+        proxy_set_header X-Forwarded-Port   443;
+        proxy_set_header X-Real-IP          $remote_addr;
+        proxy_set_header X-Forwarded-For    $proxy_add_x_forwarded_for;
+
+        # WebSocket
+        proxy_set_header Upgrade $http_upgrade;
+        proxy_set_header Connection $connection_upgrade;
+
+        # Подстраховка: если KC вдруг вернет Location c IP — перепишем на домен
+        proxy_redirect https://87.251.87.45:8444/ https://auth.roma32rik.ru/;
+        proxy_redirect https://87.251.87.45/     https://auth.roma32rik.ru/;
+        proxy_redirect http://87.251.87.45/      https://auth.roma32rik.ru/;
+    }
+}

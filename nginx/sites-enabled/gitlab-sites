@@ -1,0 +1,21 @@
+# HTTP → HTTPS
+server {
+    listen 80;
+    listen [::]:80;
+    server_name gitlab.roma32rik.ru;
+    return 301 https://$host$request_uri;
+}
+
+# HTTPS → прокси на 1280 (upstream HTTP)
+server {
+    listen 443 ssl http2;
+    listen [::]:443 ssl http2;
+    server_name gitlab.roma32rik.ru;
+
+    client_max_body_size 10g;
+
+    ssl_certificate     /etc/letsencrypt/live/gitlab.roma32rik.ru/fullchain.pem;
+    ssl_certificate_key /etc/letsencrypt/live/gitlab.roma32rik.ru/privkey.pem;
+
+    include /etc/nginx/roma.d/root-gitlab-1280.http.conf;
+}

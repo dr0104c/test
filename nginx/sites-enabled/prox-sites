@@ -1,0 +1,29 @@
+# HTTP → HTTPS
+server {
+    listen 80;
+    listen [::]:80;
+    server_name
+        prox.roma32rik.ru;
+# prox.roma32rik.online
+ #       prox.roman32.ru   prox.roman32.online
+  #      prox.roman3.ru    prox.roman3.online;
+    return 301 https://$host$request_uri;
+}
+
+# HTTPS → прокси на 8006 (upstream HTTPS)
+server {
+    listen 443 ssl http2;
+    listen [::]:443 ssl http2;
+    server_name
+        prox.roma32rik.ru; 
+#prox.roma32rik.online
+ #       prox.roman32.ru   prox.roman32.online
+  #      prox.roman3.ru    prox.roman3.online;
+
+    # Один публичный сертификат на фронте.
+    # Можно указать wildcard *.roma32rik.ru, если он есть.
+    ssl_certificate     /etc/letsencrypt/live/prox.roma32rik.ru/fullchain.pem;
+    ssl_certificate_key /etc/letsencrypt/live/prox.roma32rik.ru/privkey.pem;
+
+    include /etc/nginx/roma.d/root-prox-8006.https.conf;
+}

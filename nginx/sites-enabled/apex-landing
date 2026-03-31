@@ -1,0 +1,84 @@
+# ===============================
+#  apex-landing: SSO через Keycloak (oauth2-proxy)
+# ===============================
+
+# --- HTTP → HTTPS ---
+server {
+    listen 80;
+    listen [::]:80;
+    server_name
+        roma32rik.ru roman32.ru roman32.online
+        roma32rik.online roman3.ru roman3.online;
+    return 301 https://$host$request_uri;
+}
+
+# --- HTTPS + авторизация через oauth2-proxy ---
+server {
+    listen 443 ssl http2;
+    listen [::]:443 ssl http2;
+    server_name
+        roma32rik.ru roman32.ru roman32.online
+        roma32rik.online roman3.ru roman3.online;
+
+    ssl_certificate     /etc/letsencrypt/live/roma32rik.ru/fullchain.pem;
+    ssl_certificate_key /etc/letsencrypt/live/roma32rik.ru/privkey.pem;
+
+    # ===== УВЕЛИЧЕННЫЕ БУФЕРЫ ДЛЯ БОЛЬШИХ ЗАГОЛОВКОВ/КУК =====
+    proxy_buffering           on;
+    proxy_buffer_size         64k;
+    proxy_buffers             16 64k;
+    proxy_busy_buffers_size   128k;
+    large_client_header_buffers 8 16k;
+
+    # 1) Сабреквест проверки авторизации (oauth2-proxy /auth)
+    location = /oauth2/auth {
+        proxy_pass                  http://127.0.0.1:4180/oauth2/auth;
+
+        # важно для auth_request
+        proxy_pass_request_body     off;
+        proxy_set_header Content-Length "";
+
+        proxy_set_header X-Original-URI           $request_uri;
+        proxy_set_header X-Real-IP                $remote_addr;
+        proxy_set_header X-Scheme                 https;
+        proxy_set_header X-Auth-Request-Redirect  $request_uri;
+
+        # буферы и тут, на всякий случай
+        proxy_buffer_size         64k;
+        proxy_buffers             16 64k;
+        proxy_busy_buffers_size   128k;
+    }
+
+    # 2) Сам oauth2-proxy (логин/коллбек/логаут/статик)
+    location /oauth2/ {
+        proxy_pass          http://127.0.0.1:4180;
+        proxy_http_version  1.1;
+        proxy_set_header    Host        $host;
+        proxy_set_header    X-Real-IP   $remote_addr;
+        proxy_set_header    X-Scheme    https;
+
+        # увеличенные буферы и тут (на ответ с Set-Cookie)
+        proxy_buffer_size         64k;
+        proxy_buffers             16 64k;
+        proxy_busy_buffers_size   128k;
+    }
+
+    # ===== лендинг (статика под защитой) =====
+    root  /var/www/landing_apex;
+    index index.html;
+
+    # корень — под авторизацией
+    location = / {
+        auth_request  /oauth2/auth;
+        error_page    401 = /oauth2/sign_in;
+        try_files /index.html =404;
+    }
+
+    # остальная статика — тоже под авторизацией
+    location / {
+        auth_request  /oauth2/auth;
+        error_page    401 = /oauth2/sign_in;
+        try_files $uri $uri/ /index.html;
+    }
+}
+
